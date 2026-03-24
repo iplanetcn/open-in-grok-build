@@ -11,17 +11,59 @@ import { execFile, ExecException } from "child_process";
 import { platform } from "os";
 import { join } from "path";
 
-// Remember to rename these classes and interfaces!
+type IDEType = "cursor" | "vscode" | "kiro";
+
+const IDE_TYPES: IDEType[] = ["cursor", "vscode", "kiro"];
+
+const IDE_COMMAND_META: Record<
+	IDEType,
+	{
+		displayName: string;
+		commandId: string;
+		commandName: string;
+		placeholder: string;
+	}
+> = {
+	cursor: {
+		displayName: "Cursor",
+		commandId: "open-in-cursor",
+		commandName: "Open in Cursor",
+		placeholder: "cursor",
+	},
+	vscode: {
+		displayName: "VSCode",
+		commandId: "open-in-vscode",
+		commandName: "Open in VSCode",
+		placeholder: "code",
+	},
+	kiro: {
+		displayName: "Kiro",
+		commandId: "open-in-kiro",
+		commandName: "Open in Kiro",
+		placeholder: "kiro",
+	},
+};
+
+type IDECommandMap = Record<IDEType, string>;
 
 interface OpenInCursorSettings {
-	cursorCommand: string;
+	ideCommands: IDECommandMap;
 	enableNotifications: boolean;
 	hotkey: string;
 	debugMode: boolean;
 }
 
+type StoredSettings = Partial<OpenInCursorSettings> & {
+	cursorCommand?: unknown;
+	ideCommands?: unknown;
+};
+
 const DEFAULT_SETTINGS: OpenInCursorSettings = {
-	cursorCommand: "cursor",
+	ideCommands: {
+		cursor: "cursor",
+		vscode: "code",
+		kiro: "kiro",
+	},
 	enableNotifications: true,
 	hotkey: "",
 	debugMode: false,
@@ -33,17 +75,19 @@ export default class OpenInCursorPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 
-		// Always attempt to auto-detect cursor command on load
-		await this.autoDetectCursorCommand();
+		// Always attempt to auto-detect IDE commands on load
+		await this.autoDetectIDECommands();
 
-		// Register main command
-		this.addCommand({
-			id: "open-in-cursor",
-			name: "Open",
-			editorCallback: (editor: Editor, view: MarkdownView) => {
-				this.openInCursor(editor, view);
-			},
-		});
+		for (const ideType of IDE_TYPES) {
+			const ideMeta = IDE_COMMAND_META[ideType];
+			this.addCommand({
+				id: ideMeta.commandId,
+				name: ideMeta.commandName,
+				editorCallback: (editor: Editor, view: MarkdownView) => {
+					this.openInIDE(ideType, editor, view);
+				},
+			});
+		}
 
 		// Add settings tab
 		this.addSettingTab(new OpenInCursorSettingTab(this.app, this));
@@ -61,7 +105,21 @@ export default class OpenInCursorPlugin extends Plugin {
 	}
 
 	async openInCursor(editor: Editor, view: MarkdownView) {
+		await this.openInIDE("cursor", editor, view);
+	}
+
+	async openInIDE(ideType: IDEType, editor: Editor, view: MarkdownView) {
+		void view;
 		try {
+			const ideMeta = IDE_COMMAND_META[ideType];
+			const command = this.getIDECommand(ideType);
+			if (!command) {
+				new Notice(
+					`${ideMeta.displayName} command is empty. Please configure it in settings.`
+				);
+				return;
+			}
+
 			// Get current active file
 			const activeFile = this.app.workspace.getActiveFile();
 			if (!activeFile) {
@@ -88,9 +146,6 @@ export default class OpenInCursorPlugin extends Plugin {
 				console.log("Line:Column:", `${lineNumber}:${columnNumber}`);
 			}
 
-			// Build and execute command
-			const command = this.settings.cursorCommand;
-
 			// execFile passes arguments literally (no shell parsing),
 			// so path values must not be manually wrapped with quotes.
 			const args = [
@@ -100,7 +155,11 @@ export default class OpenInCursorPlugin extends Plugin {
 
 			// Debug logging
 			if (this.settings.debugMode) {
-				console.log("Open in Cursor command:", command, args.join(" "));
+				console.log(
+					`Open in ${ideMeta.displayName} command:`,
+					command,
+					args.join(" ")
+				);
 			}
 
 			// Execute command using execFile for better performance and security
@@ -113,22 +172,31 @@ export default class OpenInCursorPlugin extends Plugin {
 					stderr: string
 				) => {
 					if (error) {
-						console.error("Error opening file in Cursor:", error);
+						console.error(
+							`Error opening file in ${ideMeta.displayName}:`,
+							error
+						);
 						new Notice(
-							`Failed to open in Cursor: ${error.message}`
+							`Failed to open in ${ideMeta.displayName}: ${error.message}`
 						);
 						return;
 					}
 
 					if (this.settings.debugMode) {
-						console.log("Cursor execution stdout:", stdout);
-						console.log("Cursor execution stderr:", stderr);
+						console.log(
+							`${ideMeta.displayName} execution stdout:`,
+							stdout
+						);
+						console.log(
+							`${ideMeta.displayName} execution stderr:`,
+							stderr
+						);
 					}
 
 					if (this.settings.enableNotifications) {
 						const positionInfo = ` (${lineNumber}:${columnNumber})`;
 						new Notice(
-							`Opened in Cursor: ${activeFile.name}${positionInfo}`
+							`Opened in ${ideMeta.displayName}: ${activeFile.name}${positionInfo}`
 						);
 					}
 				}
@@ -140,23 +208,70 @@ export default class OpenInCursorPlugin extends Plugin {
 		}
 	}
 
+	getIDECommand(ideType: IDEType): string {
+		return this.settings.ideCommands[ideType].trim();
+	}
+
+	parseIDECommands(rawCommands: unknown): IDECommandMap {
+		const commands: IDECommandMap = {
+			...DEFAULT_SETTINGS.ideCommands,
+		};
+
+		if (!rawCommands || typeof rawCommands !== "object") {
+			return commands;
+		}
+
+		const rawCommandMap = rawCommands as Record<string, unknown>;
+		for (const ideType of IDE_TYPES) {
+			const rawValue = rawCommandMap[ideType];
+			if (typeof rawValue === "string") {
+				commands[ideType] = rawValue;
+			}
+		}
+
+		return commands;
+	}
+
 	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			await this.loadData()
-		);
+		const loadedData = ((await this.loadData()) ?? {}) as StoredSettings;
+		const ideCommands = this.parseIDECommands(loadedData.ideCommands);
+		let migrationApplied = false;
+
+		if (
+			typeof loadedData.cursorCommand === "string" &&
+			loadedData.cursorCommand.trim().length > 0 &&
+			ideCommands.cursor === DEFAULT_SETTINGS.ideCommands.cursor
+		) {
+			ideCommands.cursor = loadedData.cursorCommand.trim();
+			migrationApplied = true;
+		}
+
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedData, {
+			ideCommands,
+		});
+
+		if (
+			migrationApplied ||
+			typeof loadedData.ideCommands !== "object" ||
+			loadedData.ideCommands === null
+		) {
+			await this.saveSettings();
+		}
 	}
 
 	async saveSettings() {
 		await this.saveData(this.settings);
 	}
 
-	// Check if Cursor is available
-	async checkCursorAvailability(): Promise<boolean> {
+	async checkCommandAvailability(command: string): Promise<boolean> {
+		const trimmedCommand = command.trim();
+		if (!trimmedCommand) {
+			return false;
+		}
+
 		return new Promise((resolve) => {
 			execFile(
-				this.settings.cursorCommand,
+				trimmedCommand,
 				["--version"],
 				(error: ExecException | null) => {
 					resolve(!error);
@@ -165,49 +280,92 @@ export default class OpenInCursorPlugin extends Plugin {
 		});
 	}
 
-	// Auto-detect cursor command
-	async autoDetectCursorCommand(): Promise<void> {
-		const platformCommand = this.getPlatformSpecificCommand();
-		if (!platformCommand) return; // Unsupported platform
+	// Check if IDE is available
+	async checkIDEAvailability(ideType: IDEType): Promise<boolean> {
+		const command = this.getIDECommand(ideType);
+		return this.checkCommandAvailability(command);
+	}
 
-		const isAvailable = await new Promise<boolean>((resolve) => {
-			execFile(
-				platformCommand,
-				["--version"],
-				(error: ExecException | null) => {
-					resolve(!error);
-				}
-			);
-		});
+	// Auto-detect IDE commands
+	async autoDetectIDECommands(): Promise<void> {
+		let shouldSave = false;
 
-		if (
-			isAvailable &&
-			this.settings.cursorCommand === DEFAULT_SETTINGS.cursorCommand
-		) {
-			this.settings.cursorCommand = platformCommand;
-			await this.saveSettings();
-			if (this.settings.debugMode) {
-				console.log("Auto-detected Cursor command:", platformCommand);
+		for (const ideType of IDE_TYPES) {
+			const currentCommand = this.settings.ideCommands[ideType].trim();
+			const defaultCommand = DEFAULT_SETTINGS.ideCommands[ideType];
+			if (currentCommand !== defaultCommand) {
+				continue;
 			}
+
+			const platformCommand = this.getPlatformSpecificCommand(ideType);
+			if (!platformCommand || platformCommand === currentCommand) {
+				continue;
+			}
+
+			const isAvailable = await this.checkCommandAvailability(
+				platformCommand
+			);
+			if (!isAvailable) {
+				continue;
+			}
+
+			this.settings.ideCommands[ideType] = platformCommand;
+			shouldSave = true;
+
+			if (this.settings.debugMode) {
+				console.log(
+					`Auto-detected ${IDE_COMMAND_META[ideType].displayName} command:`,
+					platformCommand
+				);
+			}
+		}
+
+		if (shouldSave) {
+			await this.saveSettings();
 		}
 	}
 
 	// Get platform-specific command
-	getPlatformSpecificCommand(): string | null {
+	getPlatformSpecificCommand(ideType: IDEType): string | null {
 		switch (platform()) {
 			case "win32":
-				return "cursor"; // Assume 'cursor' is in PATH
+				switch (ideType) {
+					case "cursor":
+						return "cursor";
+					case "vscode":
+						return "code";
+					case "kiro":
+						return "kiro";
+				}
+				break;
 			case "darwin":
-				// Standard location for Cursor on macOS
-				return "/Applications/Cursor.app/Contents/Resources/app/bin/cursor";
+				switch (ideType) {
+					case "cursor":
+						return "/Applications/Cursor.app/Contents/Resources/app/bin/cursor";
+					case "vscode":
+						return "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
+					case "kiro":
+						return "/Applications/Kiro.app/Contents/Resources/app/bin/code";
+				}
+				break;
 			case "linux":
-				return "cursor"; // Assume 'cursor' is in PATH
+				switch (ideType) {
+					case "cursor":
+						return "cursor";
+					case "vscode":
+						return "code";
+					case "kiro":
+						return "kiro";
+				}
+				break;
 			default:
 				if (this.settings.debugMode) {
 					console.log("Unsupported platform:", platform());
 				}
 				return null;
 		}
+
+		return null;
 	}
 }
 
@@ -224,23 +382,27 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 
 		containerEl.empty();
 
-		// Basic Settings Section
-		new Setting(containerEl).setName("Basic Settings").setHeading();
+		// IDE Commands Section
+		new Setting(containerEl).setName("IDE Commands").setHeading();
 
-		new Setting(containerEl)
-			.setName("Cursor command")
-			.setDesc(
-				'The command to run Cursor IDE (e.g., "cursor" or full path)'
-			)
-			.addText((text) =>
-				text
-					.setPlaceholder("cursor")
-					.setValue(this.plugin.settings.cursorCommand)
-					.onChange(async (value) => {
-						this.plugin.settings.cursorCommand = value;
-						await this.plugin.saveSettings();
-					})
-			);
+		for (const ideType of IDE_TYPES) {
+			const ideMeta = IDE_COMMAND_META[ideType];
+			new Setting(containerEl)
+				.setName(`${ideMeta.displayName} command`)
+				.setDesc(
+					`The command to run ${ideMeta.displayName} (e.g., "${ideMeta.placeholder}" or full path)`
+				)
+				.addText((text) =>
+					text
+						.setPlaceholder(ideMeta.placeholder)
+						.setValue(this.plugin.settings.ideCommands[ideType])
+						.onChange(async (value) => {
+							this.plugin.settings.ideCommands[ideType] =
+								value.trim();
+							await this.plugin.saveSettings();
+						})
+				);
+		}
 
 		// User Interface Section
 		new Setting(containerEl).setName("User Interface").setHeading();
@@ -272,25 +434,32 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 		// Testing Section
 		new Setting(containerEl).setName("Testing").setHeading();
 
-		new Setting(containerEl)
-			.setName("Test cursor connection")
-			.setDesc("Test if Cursor IDE is available and working")
-			.addButton((button) =>
-				button
-					.setButtonText("Test Connection")
-					.setCta()
-					.onClick(async () => {
-						const isAvailable =
-							await this.plugin.checkCursorAvailability();
-						if (isAvailable) {
-							new Notice("✅ Cursor IDE is available!");
-						} else {
-							new Notice(
-								"❌ Cursor IDE not found. Please check your command in settings."
-							);
-						}
-					})
-			);
+		for (const ideType of IDE_TYPES) {
+			const ideMeta = IDE_COMMAND_META[ideType];
+			new Setting(containerEl)
+				.setName(`Test ${ideMeta.displayName} connection`)
+				.setDesc(
+					`Test if ${ideMeta.displayName} is available and working`
+				)
+				.addButton((button) =>
+					button
+						.setButtonText("Test Connection")
+						.setCta()
+						.onClick(async () => {
+							const isAvailable =
+								await this.plugin.checkIDEAvailability(ideType);
+							if (isAvailable) {
+								new Notice(
+									`✅ ${ideMeta.displayName} is available!`
+								);
+							} else {
+								new Notice(
+									`❌ ${ideMeta.displayName} not found. Please check your command in settings.`
+								);
+							}
+						})
+				);
+		}
 
 		// Usage Information Section
 		new Setting(containerEl).setName("Usage").setHeading();
@@ -299,10 +468,10 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 			cls: "open-in-cursor-usage",
 		});
 		usageDiv.createEl("p", {
-			text: 'Use the command palette: "Open in Cursor"',
+			text: 'Use the command palette: "Open in Cursor", "Open in VSCode", or "Open in Kiro".',
 		});
 		usageDiv.createEl("p", {
-			text: "Note: You can set a custom hotkey in Obsidian's Hotkeys settings.",
+			text: "You can set different hotkeys for each command in Obsidian's Hotkeys settings.",
 		});
 		usageDiv.createEl("p", {
 			text: "No default hotkey is provided to avoid conflicts with existing configurations.",

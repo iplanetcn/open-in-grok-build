@@ -4,14 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is an Obsidian plugin that adds functionality to open the current file in Cursor IDE and jump to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
+This is an Obsidian plugin that opens the current file in Cursor/VSCode/Kiro and jumps to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
 
 ## Architecture
 
 -   **Main Plugin Class**: `OpenInCursorPlugin` extends Obsidian's `Plugin` class
 -   **Settings System**: Uses Obsidian's data storage with `OpenInCursorSettings` interface
--   **Cross-Platform Support**: Auto-detects platform-specific Cursor executable paths
--   **Command Registration**: Registers hotkey (`Alt+Shift+0`) and command palette entry
+-   **Cross-Platform Support**: Auto-detects platform-specific executable paths for multiple IDEs
+-   **Command Registration**: Registers one command per IDE (`Open in Cursor`, `Open in VSCode`, `Open in Kiro`)
 -   **Settings UI**: Custom settings tab using Obsidian's `PluginSettingTab`
 
 ## Development Commands
@@ -46,19 +46,17 @@ npm run version
 
 The plugin uses `app.vault.adapter.getBasePath()` or `adapter.basePath` to resolve the full file path from Obsidian's vault-relative paths.
 
-### Cursor Integration
+### IDE Integration
 
--   Uses Node.js `execFile` to launch Cursor with `--goto` flag
--   Supports line and column positioning: `cursor --goto file.md:line:column`
--   Platform-specific executable paths:
-    -   macOS: `/Applications/Cursor.app/Contents/Resources/app/bin/cursor`
-    -   Windows/Linux: `cursor` (assumes PATH)
+-   Uses Node.js `execFile` to launch configured IDE commands with `--goto`
+-   Supports line and column positioning: `<ide-command> --goto file.md:line:column`
+-   Maintains separate executable command settings for Cursor, VSCode, and Kiro
 
 ### Settings Management
 
--   Auto-detects Cursor command on plugin load
+-   Auto-detects default commands for multiple IDEs on plugin load
 -   Persistent settings storage through Obsidian's data system
--   Settings validation with connection testing
+-   Settings validation with per-IDE connection testing
 
 ## Build System
 

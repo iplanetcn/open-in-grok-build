@@ -3,7 +3,7 @@
 	"name": "Open in Cursor",
 	"version": "1.0.10",
 	"minAppVersion": "0.15.0",
-	"description": "Add a hotkey to open the current file in Cursor IDE and jump to the cursor position",
+	"description": "Open current file in Cursor/VSCode/Kiro with per-command hotkeys and cursor-position jump",
 	"author": "awaken233",
 	"authorUrl": "https://github.com/awaken233",
 	"isDesktopOnly": true

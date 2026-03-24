@@ -8,15 +8,17 @@
 
 ### 📖 Description
 
-An Obsidian plugin that adds a hotkey to open the current file in Cursor IDE (or other VSCode-based IDEs) and automatically jump to the cursor position. Perfect for seamless integration between Obsidian note-taking and code editing workflows.
+An Obsidian plugin that opens the current file in multiple IDEs (Cursor, VSCode, Kiro) and jumps directly to the current cursor position. It is designed for seamless workflows between Obsidian note-taking and external editors.
 
 ### ✨ Features
 
--   **Quick Access**: Open current file in Cursor IDE (or other VSCode-based IDEs) with a simple hotkey, and jump to the cursor position.
--   **Multi-IDE Support**: Compatible with Cursor, VSCode, Kiro, and other VSCode-based editors
+-   **Multi-IDE Commands**: Separate commands for Cursor, VSCode, and Kiro.
+-   **Per-IDE Hotkeys**: Assign different hotkeys for each IDE command in Obsidian Hotkeys.
+-   **Independent Command Paths**: Configure executable command/path for each IDE.
 -   **Cross-Platform**: Works on Windows, macOS, and Linux
 
-You can set a custom hotkey in Obsidian's Hotkeys settings. You can also use the command palette: "Open in Cursor".
+Use Command Palette entries `Open in Cursor`, `Open in VSCode`, and `Open in Kiro`.
+You can assign different hotkeys for each command in Obsidian's Hotkeys settings.
 Note: No default hotkey is provided to avoid conflicts with existing user configurations.
 
 ### 🚀 Installation
@@ -36,13 +38,24 @@ Note: No default hotkey is provided to avoid conflicts with existing user config
 
 ### ⚙️ Settings
 
--   **Cursor Command Path**: Customize the IDE executable path
+-   **Cursor Command**: Command/path for Cursor executable
+-   **VSCode Command**: Command/path for VSCode executable
+-   **Kiro Command**: Command/path for Kiro executable
 -   **Notifications**: Toggle success/error notifications
 -   **Debug Mode**: Enable for troubleshooting
+-   **Connection Tests**: Test availability for each IDE separately
+
+#### Commands & Hotkeys
+
+-   `Open in Cursor`
+-   `Open in VSCode`
+-   `Open in Kiro`
+
+Set hotkeys per command in: `Settings -> Hotkeys`.
 
 #### Supported IDEs
 
-You can configure the plugin to work with different VSCode-based IDEs by setting the command path:
+You can configure command/path for each IDE:
 
 **Cursor:**
 
@@ -62,7 +75,7 @@ You can configure the plugin to work with different VSCode-based IDEs by setting
 /Applications/Visual Studio Code.app/Contents/Resources/app/bin/code
 ```
 
-Or simply use `cursor`, `code`, or `kiro` if they are in your system PATH.
+If available in PATH, you can also use `cursor`, `code`, and `kiro`.
 
 ---
 
@@ -70,15 +83,17 @@ Or simply use `cursor`, `code`, or `kiro` if they are in your system PATH.
 
 ### 📖 简介
 
-这是一个 Obsidian 插件，可以通过快捷键在 Cursor IDE（或其他类 VSCode IDE）中打开当前文件并自动跳转到光标位置。完美整合 Obsidian 笔记记录和代码编辑工作流程。
+这是一个 Obsidian 插件，可在多个 IDE（Cursor、VSCode、Kiro）中打开当前文件，并自动跳转到当前光标位置，适合笔记与外部编辑器协同工作流。
 
 ### ✨ 功能特性
 
--   **快速访问**：通过快捷键在 Cursor IDE（或其他类 VSCode IDE）中打开当前文件, 并跳转到光标位置
--   **多 IDE 支持**：兼容 Cursor、VSCode、Kiro 等所有基于 VSCode 的编辑器
+-   **多 IDE 独立命令**：分别提供 Cursor / VSCode / Kiro 打开命令
+-   **按 IDE 分配快捷键**：可在 Obsidian 热键设置中为每个命令绑定不同快捷键
+-   **独立命令路径配置**：每个 IDE 可单独配置可执行命令/路径
 -   **跨平台支持**：支持 Windows、macOS 和 Linux
 
-您可以在 Obsidian 的热键设置中自定义快捷键。您也可以使用命令面板："Open in Cursor"。
+可通过命令面板使用 `Open in Cursor`、`Open in VSCode`、`Open in Kiro`。
+可在 Obsidian 热键设置中分别配置每个命令的快捷键。
 注意：为避免与现有用户配置冲突，不提供默认快捷键。
 
 ### 🚀 安装方法
@@ -98,13 +113,24 @@ Or simply use `cursor`, `code`, or `kiro` if they are in your system PATH.
 
 ### ⚙️ 设置选项
 
--   **Cursor 命令路径**：自定义 IDE 可执行文件路径
+-   **Cursor 命令**：配置 Cursor 可执行命令/路径
+-   **VSCode 命令**：配置 VSCode 可执行命令/路径
+-   **Kiro 命令**：配置 Kiro 可执行命令/路径
 -   **通知设置**：切换成功/错误通知
 -   **调试模式**：启用以进行故障排除
+-   **连接测试**：可分别测试每个 IDE 的可用性
+
+#### 命令与快捷键
+
+-   `Open in Cursor`
+-   `Open in VSCode`
+-   `Open in Kiro`
+
+在 `设置 -> 快捷键` 中按命令分别绑定快捷键。
 
 #### 支持的 IDE
 
-您可以通过设置命令路径来配置插件使用不同的类 VSCode IDE：
+您可以分别为不同 IDE 配置命令/路径：
 
 **Cursor：**
 
@@ -124,4 +150,4 @@ Or simply use `cursor`, `code`, or `kiro` if they are in your system PATH.
 /Applications/Visual Studio Code.app/Contents/Resources/app/bin/code
 ```
 
-或者如果它们在系统 PATH 中，可以直接使用 `cursor`、`code` 或 `kiro`。
+如果命令已在系统 PATH 中，也可直接使用 `cursor`、`code`、`kiro`。
