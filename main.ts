@@ -91,28 +91,22 @@ export default class OpenInCursorPlugin extends Plugin {
 			// Build and execute command
 			const command = this.settings.cursorCommand;
 
-			// Conditional quote handling for different IDEs
-			// Cursor IDE requires quotes, but VSCode-based IDEs (like Kiro) don't
-			const isCursorIDE = command.toLowerCase().includes("cursor");
-			const pathArg = isCursorIDE ? `"${filePath}"` : filePath;
-			const argsQuoted = [
-				`--goto`,
-				`${pathArg}:${lineNumber}:${columnNumber}`,
+			// execFile passes arguments literally (no shell parsing),
+			// so path values must not be manually wrapped with quotes.
+			const args = [
+				"--goto",
+				`${filePath}:${lineNumber}:${columnNumber}`,
 			];
 
 			// Debug logging
 			if (this.settings.debugMode) {
-				console.log(
-					"Open in Cursor command:",
-					command,
-					argsQuoted.join(" ")
-				);
+				console.log("Open in Cursor command:", command, args.join(" "));
 			}
 
 			// Execute command using execFile for better performance and security
 			execFile(
 				command,
-				argsQuoted,
+				args,
 				(
 					error: ExecException | null,
 					stdout: string,
