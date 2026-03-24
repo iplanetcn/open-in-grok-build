@@ -1,7 +1,7 @@
 {
 	"id": "open-in-cursor",
 	"name": "Open in Cursor",
-	"version": "1.0.10",
+	"version": "1.0.11",
 	"minAppVersion": "0.15.0",
 	"description": "Open current file in Cursor/VSCode/Kiro with per-command hotkeys and cursor-position jump",
 	"author": "awaken233",

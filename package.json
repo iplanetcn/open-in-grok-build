@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-open-in-cursor",
-	"version": "1.0.10",
+	"version": "1.0.11",
 	"description": "Obsidian plugin to open current file in Cursor/VSCode/Kiro and jump to cursor position",
 	"main": "main.js",
 	"scripts": {
