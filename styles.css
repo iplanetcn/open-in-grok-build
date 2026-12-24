@@ -1,8 +1,21 @@
-/*
+.open-in-grok-build-icon-preview {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	color: var(--text-muted);
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+.open-in-grok-build-hotkey-status {
+	margin-top: 4px;
+	font-size: var(--font-ui-smaller);
+}
 
-If your plugin does not need CSS, delete this file.
+.open-in-grok-build-hotkey-status.is-valid {
+	color: var(--text-success);
+}
 
-*/
+.open-in-grok-build-hotkey-status.is-invalid {
+	color: var(--text-error);
+}

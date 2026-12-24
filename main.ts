@@ -1,93 +1,139 @@
 import {
 	App,
+	Command,
 	Editor,
+	Hotkey,
 	MarkdownFileInfo,
 	MarkdownView,
+	Modifier,
 	Notice,
 	Plugin,
 	PluginSettingTab,
 	Setting,
+	TFile,
+	setIcon,
 } from "obsidian";
 import { execFile, ExecException } from "child_process";
 import { platform } from "os";
 import { join } from "path";
 
-type IDEType = "grok-build" | "vscode";
+const COMMAND_ID = "open-in-grok-build";
+const COMMAND_NAME = "Open in Grok Build";
+const DEFAULT_HOTKEY = "Mod+Shift+G";
 
-const IDE_TYPES: IDEType[] = ["grok-build", "vscode"];
-
-const IDE_COMMAND_META: Record<
-	IDEType,
-	{
-		displayName: string;
-		commandId: string;
-		commandName: string;
-		placeholder: string;
-	}
-> = {
-	"grok-build": {
-		displayName: "Grok Build",
-		commandId: "open-in-grok-build",
-		commandName: "Open in Grok Build",
-		placeholder: "grok-build",
-	},
-	vscode: {
-		displayName: "VSCode",
-		commandId: "open-in-vscode",
-		commandName: "Open in VSCode",
-		placeholder: "code",
-	},
+const MODIFIER_ALIASES: Record<string, Modifier> = {
+	mod: "Mod",
+	ctrl: "Ctrl",
+	control: "Ctrl",
+	meta: "Meta",
+	cmd: "Meta",
+	command: "Meta",
+	win: "Meta",
+	super: "Meta",
+	shift: "Shift",
+	alt: "Alt",
+	option: "Alt",
+	opt: "Alt",
 };
 
-type IDECommandMap = Record<IDEType, string>;
+function parseHotkey(hotkeyStr: string): Hotkey | null {
+	const trimmed = hotkeyStr.trim();
+	if (!trimmed) {
+		return null;
+	}
+
+	const parts = trimmed
+		.split("+")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0);
+
+	if (parts.length < 2) {
+		return null;
+	}
+
+	const keyPart = parts[parts.length - 1];
+	const modifierParts = parts.slice(0, -1);
+	const modifiers: Modifier[] = [];
+
+	for (const modPart of modifierParts) {
+		const mapped = MODIFIER_ALIASES[modPart.toLowerCase()];
+		if (!mapped) {
+			return null;
+		}
+		if (!modifiers.includes(mapped)) {
+			modifiers.push(mapped);
+		}
+	}
+
+	if (modifiers.length === 0 || !keyPart) {
+		return null;
+	}
+
+	if (MODIFIER_ALIASES[keyPart.toLowerCase()]) {
+		return null;
+	}
+
+	const normalizedKey =
+		keyPart.length === 1 ? keyPart.toLowerCase() : keyPart;
+
+	return {
+		modifiers,
+		key: normalizedKey,
+	};
+}
+
+function formatModifier(modifier: Modifier): string {
+	if (modifier === "Mod") {
+		return platform() === "darwin" ? "Command" : "Ctrl";
+	}
+	if (modifier === "Meta") {
+		return platform() === "darwin" ? "Command" : "Meta";
+	}
+	return modifier;
+}
+
+function formatHotkey(hotkey: Hotkey): string {
+	const displayKey =
+		hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key;
+	return [...hotkey.modifiers.map(formatModifier), displayKey].join("+");
+}
 
 interface OpenInGrokBuildSettings {
-	ideCommands: IDECommandMap;
+	grokBuildCommand: string;
+	openCurrentVault: boolean;
+	showRibbonIcon: boolean;
+	ribbonIcon: string;
 	enableNotifications: boolean;
 	hotkey: string;
 	debugMode: boolean;
 }
 
 type StoredSettings = Partial<OpenInGrokBuildSettings> & {
-	grokBuildCommand?: unknown;
 	ideCommands?: unknown;
 };
 
 const DEFAULT_SETTINGS: OpenInGrokBuildSettings = {
-	ideCommands: {
-		"grok-build": "grok-build",
-		vscode: "code",
-	},
+	grokBuildCommand: "grok-build",
+	openCurrentVault: false,
+	showRibbonIcon: true,
+	ribbonIcon: "code",
 	enableNotifications: true,
-	hotkey: "",
+	hotkey: DEFAULT_HOTKEY,
 	debugMode: false,
 };
 
 export default class OpenInGrokBuildPlugin extends Plugin {
-	settings: OpenInGrokBuildSettings = {
-		...DEFAULT_SETTINGS,
-		ideCommands: { ...DEFAULT_SETTINGS.ideCommands },
-	};
+	settings: OpenInGrokBuildSettings = { ...DEFAULT_SETTINGS };
+	ribbonIconEl: HTMLElement | null = null;
 
 	async onload() {
 		await this.loadSettings();
 
-		// Always attempt to auto-detect IDE commands on load
-		await this.autoDetectIDECommands();
+		// Always attempt to auto-detect Grok Build command on load
+		await this.autoDetectGrokBuildCommand();
 
-		for (const ideType of IDE_TYPES) {
-			const ideMeta = IDE_COMMAND_META[ideType];
-			this.addCommand({
-				id: ideMeta.commandId,
-				name: ideMeta.commandName,
-				editorCallback: (
-					editor: Editor,
-					view: MarkdownView | MarkdownFileInfo,
-				) => {
-					this.openInIDE(ideType, editor, view);
-				},
-			});
-		}
+		this.registerOpenCommand();
+		this.refreshRibbonIcon();
 
 		// Add settings tab
 		this.addSettingTab(new OpenInGrokBuildSettingTab(this.app, this));
@@ -99,45 +145,110 @@ export default class OpenInGrokBuildPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.ribbonIconEl?.remove();
+		this.ribbonIconEl = null;
+
 		if (this.settings.enableNotifications) {
 			new Notice("Open in Grok Build plugin unloaded");
 		}
+	}
+
+	registerOpenCommand() {
+		if (typeof this.removeCommand === "function") {
+			this.removeCommand(COMMAND_ID);
+		}
+
+		const parsedHotkey = parseHotkey(this.settings.hotkey);
+		const command: Command = {
+			id: COMMAND_ID,
+			name: COMMAND_NAME,
+			checkCallback: (checking: boolean) => {
+				const activeFile = this.app.workspace.getActiveFile();
+				if (!activeFile) {
+					return false;
+				}
+				if (!checking) {
+					void this.openActiveFileInGrokBuild();
+				}
+				return true;
+			},
+		};
+
+		if (parsedHotkey) {
+			command.hotkeys = [parsedHotkey];
+		}
+
+		this.addCommand(command);
+	}
+
+	refreshRibbonIcon() {
+		this.ribbonIconEl?.remove();
+		this.ribbonIconEl = null;
+
+		if (!this.settings.showRibbonIcon) {
+			return;
+		}
+
+		const iconName =
+			this.settings.ribbonIcon.trim() || DEFAULT_SETTINGS.ribbonIcon;
+		const parsedHotkey = parseHotkey(this.settings.hotkey);
+		const tooltip = parsedHotkey
+			? `${COMMAND_NAME} (${formatHotkey(parsedHotkey)})`
+			: COMMAND_NAME;
+
+		this.ribbonIconEl = this.addRibbonIcon(iconName, tooltip, () => {
+			void this.openActiveFileInGrokBuild();
+		});
+	}
+
+	async openActiveFileInGrokBuild() {
+		const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (activeView) {
+			await this.openInGrokBuild(activeView.editor, activeView);
+			return;
+		}
+
+		const activeFile = this.app.workspace.getActiveFile();
+		if (!activeFile) {
+			new Notice("No active file found");
+			return;
+		}
+
+		await this.openFileInGrokBuild(activeFile);
 	}
 
 	async openInGrokBuild(
 		editor: Editor,
 		view: MarkdownView | MarkdownFileInfo,
 	) {
-		await this.openInIDE("grok-build", editor, view);
+		void view;
+		const activeFile = this.app.workspace.getActiveFile();
+		if (!activeFile) {
+			new Notice("No active file found");
+			return;
+		}
+
+		// Get cursor position
+		const cursor = editor.getCursor();
+		const lineNumber = cursor.line + 1; // Convert to 1-based index
+		const columnNumber = cursor.ch + 1; // Convert to 1-based index
+
+		await this.openFileInGrokBuild(activeFile, lineNumber, columnNumber);
 	}
 
-	async openInIDE(
-		ideType: IDEType,
-		editor: Editor,
-		view: MarkdownView | MarkdownFileInfo,
+	async openFileInGrokBuild(
+		activeFile: TFile,
+		lineNumber?: number,
+		columnNumber?: number,
 	) {
-		void view;
 		try {
-			const ideMeta = IDE_COMMAND_META[ideType];
-			const command = this.getIDECommand(ideType);
+			const command = this.getGrokBuildCommand();
 			if (!command) {
 				new Notice(
-					`${ideMeta.displayName} command is empty. Please configure it in settings.`,
+					"Grok Build command is empty. Please configure it in settings.",
 				);
 				return;
 			}
-
-			// Get current active file
-			const activeFile = this.app.workspace.getActiveFile();
-			if (!activeFile) {
-				new Notice("No active file found");
-				return;
-			}
-
-			// Get cursor position
-			const cursor = editor.getCursor();
-			const lineNumber = cursor.line + 1; // Convert to 1-based index
-			const columnNumber = cursor.ch + 1; // Convert to 1-based index
 
 			// Get full file path using Obsidian's official API
 			const adapter = this.app.vault.adapter;
@@ -146,24 +257,36 @@ export default class OpenInGrokBuildPlugin extends Plugin {
 				? join(vaultPath, activeFile.path)
 				: activeFile.path;
 
+			const hasPosition =
+				typeof lineNumber === "number" &&
+				typeof columnNumber === "number";
+
 			// Debug file path information
 			if (this.settings.debugMode) {
 				console.log("Active file:", activeFile.path);
 				console.log("Full file path:", filePath);
-				console.log("Line:Column:", `${lineNumber}:${columnNumber}`);
+				if (hasPosition) {
+					console.log(
+						"Line:Column:",
+						`${lineNumber}:${columnNumber}`,
+					);
+				}
 			}
 
 			// execFile passes arguments literally (no shell parsing),
 			// so path values must not be manually wrapped with quotes.
-			const args = [
-				"--goto",
-				`${filePath}:${lineNumber}:${columnNumber}`,
-			];
+			const targetFile = hasPosition
+				? `${filePath}:${lineNumber}:${columnNumber}`
+				: filePath;
+			const args =
+				this.settings.openCurrentVault && vaultPath
+					? [vaultPath, "--goto", targetFile]
+					: ["--goto", targetFile];
 
 			// Debug logging
 			if (this.settings.debugMode) {
 				console.log(
-					`Open in ${ideMeta.displayName} command:`,
+					"Open in Grok Build command:",
 					command,
 					args.join(" "),
 				);
@@ -180,30 +303,26 @@ export default class OpenInGrokBuildPlugin extends Plugin {
 				) => {
 					if (error) {
 						console.error(
-							`Error opening file in ${ideMeta.displayName}:`,
+							"Error opening file in Grok Build:",
 							error,
 						);
 						new Notice(
-							`Failed to open in ${ideMeta.displayName}: ${error.message}`,
+							`Failed to open in Grok Build: ${error.message}`,
 						);
 						return;
 					}
 
 					if (this.settings.debugMode) {
-						console.log(
-							`${ideMeta.displayName} execution stdout:`,
-							stdout,
-						);
-						console.log(
-							`${ideMeta.displayName} execution stderr:`,
-							stderr,
-						);
+						console.log("Grok Build execution stdout:", stdout);
+						console.log("Grok Build execution stderr:", stderr);
 					}
 
 					if (this.settings.enableNotifications) {
-						const positionInfo = ` (${lineNumber}:${columnNumber})`;
+						const positionInfo = hasPosition
+							? ` (${lineNumber}:${columnNumber})`
+							: "";
 						new Notice(
-							`Opened in ${ideMeta.displayName}: ${activeFile.name}${positionInfo}`,
+							`Opened in Grok Build: ${activeFile.name}${positionInfo}`,
 						);
 					}
 				},
@@ -215,54 +334,65 @@ export default class OpenInGrokBuildPlugin extends Plugin {
 		}
 	}
 
-	getIDECommand(ideType: IDEType): string {
-		return this.settings.ideCommands[ideType].trim();
-	}
-
-	parseIDECommands(rawCommands: unknown): IDECommandMap {
-		const commands: IDECommandMap = {
-			...DEFAULT_SETTINGS.ideCommands,
-		};
-
-		if (!rawCommands || typeof rawCommands !== "object") {
-			return commands;
-		}
-
-		const rawCommandMap = rawCommands as Record<string, unknown>;
-		for (const ideType of IDE_TYPES) {
-			const rawValue = rawCommandMap[ideType];
-			if (typeof rawValue === "string") {
-				commands[ideType] = rawValue;
-			}
-		}
-
-		return commands;
+	getGrokBuildCommand(): string {
+		return this.settings.grokBuildCommand.trim();
 	}
 
 	async loadSettings() {
 		const loadedData = ((await this.loadData()) ?? {}) as StoredSettings;
-		const ideCommands = this.parseIDECommands(loadedData.ideCommands);
+		let grokBuildCommand =
+			typeof loadedData.grokBuildCommand === "string"
+				? loadedData.grokBuildCommand
+				: DEFAULT_SETTINGS.grokBuildCommand;
 		let migrationApplied = false;
 
 		if (
-			typeof loadedData.grokBuildCommand === "string" &&
-			loadedData.grokBuildCommand.trim().length > 0 &&
-			ideCommands["grok-build"] ===
-				DEFAULT_SETTINGS.ideCommands["grok-build"]
+			loadedData.ideCommands &&
+			typeof loadedData.ideCommands === "object"
 		) {
-			ideCommands["grok-build"] = loadedData.grokBuildCommand.trim();
+			const legacyCommand = (
+				loadedData.ideCommands as Record<string, unknown>
+			)["grok-build"];
+			if (
+				typeof legacyCommand === "string" &&
+				legacyCommand.trim().length > 0 &&
+				grokBuildCommand === DEFAULT_SETTINGS.grokBuildCommand
+			) {
+				grokBuildCommand = legacyCommand.trim();
+			}
 			migrationApplied = true;
 		}
 
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedData, {
-			ideCommands,
-		});
+		this.settings = {
+			grokBuildCommand,
+			openCurrentVault:
+				typeof loadedData.openCurrentVault === "boolean"
+					? loadedData.openCurrentVault
+					: DEFAULT_SETTINGS.openCurrentVault,
+			showRibbonIcon:
+				typeof loadedData.showRibbonIcon === "boolean"
+					? loadedData.showRibbonIcon
+					: DEFAULT_SETTINGS.showRibbonIcon,
+			ribbonIcon:
+				typeof loadedData.ribbonIcon === "string" &&
+				loadedData.ribbonIcon.trim().length > 0
+					? loadedData.ribbonIcon.trim()
+					: DEFAULT_SETTINGS.ribbonIcon,
+			enableNotifications:
+				typeof loadedData.enableNotifications === "boolean"
+					? loadedData.enableNotifications
+					: DEFAULT_SETTINGS.enableNotifications,
+			hotkey:
+				typeof loadedData.hotkey === "string"
+					? loadedData.hotkey
+					: DEFAULT_SETTINGS.hotkey,
+			debugMode:
+				typeof loadedData.debugMode === "boolean"
+					? loadedData.debugMode
+					: DEFAULT_SETTINGS.debugMode,
+		};
 
-		if (
-			migrationApplied ||
-			typeof loadedData.ideCommands !== "object" ||
-			loadedData.ideCommands === null
-		) {
+		if (migrationApplied) {
 			await this.saveSettings();
 		}
 	}
@@ -288,85 +418,53 @@ export default class OpenInGrokBuildPlugin extends Plugin {
 		});
 	}
 
-	// Check if IDE is available
-	async checkIDEAvailability(ideType: IDEType): Promise<boolean> {
-		const command = this.getIDECommand(ideType);
+	// Check if Grok Build is available
+	async checkGrokBuildAvailability(): Promise<boolean> {
+		const command = this.getGrokBuildCommand();
 		return this.checkCommandAvailability(command);
 	}
 
-	// Auto-detect IDE commands
-	async autoDetectIDECommands(): Promise<void> {
-		let shouldSave = false;
-
-		for (const ideType of IDE_TYPES) {
-			const currentCommand = this.settings.ideCommands[ideType].trim();
-			const defaultCommand = DEFAULT_SETTINGS.ideCommands[ideType];
-			if (currentCommand !== defaultCommand) {
-				continue;
-			}
-
-			const platformCommand = this.getPlatformSpecificCommand(ideType);
-			if (!platformCommand || platformCommand === currentCommand) {
-				continue;
-			}
-
-			const isAvailable =
-				await this.checkCommandAvailability(platformCommand);
-			if (!isAvailable) {
-				continue;
-			}
-
-			this.settings.ideCommands[ideType] = platformCommand;
-			shouldSave = true;
-
-			if (this.settings.debugMode) {
-				console.log(
-					`Auto-detected ${IDE_COMMAND_META[ideType].displayName} command:`,
-					platformCommand,
-				);
-			}
+	// Auto-detect Grok Build command
+	async autoDetectGrokBuildCommand(): Promise<void> {
+		const currentCommand = this.getGrokBuildCommand();
+		if (currentCommand !== DEFAULT_SETTINGS.grokBuildCommand) {
+			return;
 		}
 
-		if (shouldSave) {
-			await this.saveSettings();
+		const platformCommand = this.getPlatformSpecificCommand();
+		if (!platformCommand || platformCommand === currentCommand) {
+			return;
+		}
+
+		const isAvailable =
+			await this.checkCommandAvailability(platformCommand);
+		if (!isAvailable) {
+			return;
+		}
+
+		this.settings.grokBuildCommand = platformCommand;
+		await this.saveSettings();
+
+		if (this.settings.debugMode) {
+			console.log("Auto-detected Grok Build command:", platformCommand);
 		}
 	}
 
 	// Get platform-specific command
-	getPlatformSpecificCommand(ideType: IDEType): string | null {
+	getPlatformSpecificCommand(): string | null {
 		switch (platform()) {
 			case "win32":
-				switch (ideType) {
-					case "grok-build":
-						return "grok-build";
-					case "vscode":
-						return "code";
-				}
-				break;
+				return "grok-build";
 			case "darwin":
-				switch (ideType) {
-					case "grok-build":
-						return "/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build";
-					case "vscode":
-						return "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
-				}
-				break;
+				return "/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build";
 			case "linux":
-				switch (ideType) {
-					case "grok-build":
-						return "grok-build";
-					case "vscode":
-						return "code";
-				}
-				break;
+				return "grok-build";
 			default:
 				if (this.settings.debugMode) {
 					console.log("Unsupported platform:", platform());
 				}
 				return null;
 		}
-
-		return null;
 	}
 }
 
@@ -383,27 +481,135 @@ class OpenInGrokBuildSettingTab extends PluginSettingTab {
 
 		containerEl.empty();
 
-		// IDE Commands Section
-		new Setting(containerEl).setName("IDE Commands").setHeading();
+		// Command Section
+		new Setting(containerEl).setName("Command").setHeading();
 
-		for (const ideType of IDE_TYPES) {
-			const ideMeta = IDE_COMMAND_META[ideType];
-			new Setting(containerEl)
-				.setName(`${ideMeta.displayName} command`)
-				.setDesc(
-					`The command to run ${ideMeta.displayName} (e.g., "${ideMeta.placeholder}" or full path)`,
-				)
-				.addText((text) =>
-					text
-						.setPlaceholder(ideMeta.placeholder)
-						.setValue(this.plugin.settings.ideCommands[ideType])
-						.onChange(async (value) => {
-							this.plugin.settings.ideCommands[ideType] =
-								value.trim();
-							await this.plugin.saveSettings();
-						}),
+		new Setting(containerEl)
+			.setName("Grok Build command")
+			.setDesc(
+				'The command to run Grok Build (e.g., "grok-build" or full path)',
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("grok-build")
+					.setValue(this.plugin.settings.grokBuildCommand)
+					.onChange(async (value) => {
+						this.plugin.settings.grokBuildCommand = value.trim();
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName("Open current vault")
+			.setDesc(
+				"Open the current vault folder and the current file in the same Grok Build window",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.openCurrentVault)
+					.onChange(async (value) => {
+						this.plugin.settings.openCurrentVault = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		// Ribbon & Shortcut Section
+		new Setting(containerEl).setName("Ribbon & Shortcut").setHeading();
+
+		new Setting(containerEl)
+			.setName("Show ribbon icon")
+			.setDesc(
+				"Show a shortcut button in the left ribbon to open the current file in Grok Build",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showRibbonIcon)
+					.onChange(async (value) => {
+						this.plugin.settings.showRibbonIcon = value;
+						await this.plugin.saveSettings();
+						this.plugin.refreshRibbonIcon();
+					}),
+			);
+
+		const ribbonIconSetting = new Setting(containerEl)
+			.setName("Ribbon icon")
+			.setDesc(
+				'Lucide icon name for the ribbon shortcut (e.g., "code", "terminal", "external-link")',
+			);
+
+		const iconPreviewEl = ribbonIconSetting.controlEl.createSpan({
+			cls: "open-in-grok-build-icon-preview",
+		});
+		const updateIconPreview = (iconName: string) => {
+			iconPreviewEl.empty();
+			setIcon(
+				iconPreviewEl,
+				iconName.trim() || DEFAULT_SETTINGS.ribbonIcon,
+			);
+		};
+		updateIconPreview(this.plugin.settings.ribbonIcon);
+
+		ribbonIconSetting.addText((text) =>
+			text
+				.setPlaceholder(DEFAULT_SETTINGS.ribbonIcon)
+				.setValue(this.plugin.settings.ribbonIcon)
+				.onChange(async (value) => {
+					const trimmed = value.trim();
+					this.plugin.settings.ribbonIcon =
+						trimmed || DEFAULT_SETTINGS.ribbonIcon;
+					updateIconPreview(this.plugin.settings.ribbonIcon);
+					await this.plugin.saveSettings();
+					this.plugin.refreshRibbonIcon();
+				}),
+		);
+
+		const hotkeySetting = new Setting(containerEl)
+			.setName("Shortcut hotkey")
+			.setDesc(
+				'Keyboard shortcut for "Open in Grok Build" (default: Command+Shift+G on macOS, Ctrl+Shift+G on other platforms via "Mod+Shift+G"). Leave empty to disable or configure in Obsidian Hotkeys.',
+			);
+
+		const hotkeyStatusEl = hotkeySetting.descEl.createDiv({
+			cls: "open-in-grok-build-hotkey-status",
+		});
+
+		const updateHotkeyStatus = (rawValue: string) => {
+			hotkeyStatusEl.removeClass("is-valid", "is-invalid");
+			const trimmed = rawValue.trim();
+			if (!trimmed) {
+				hotkeyStatusEl.setText("");
+				return;
+			}
+			const parsed = parseHotkey(trimmed);
+			if (parsed) {
+				hotkeyStatusEl.addClass("is-valid");
+				hotkeyStatusEl.setText(
+					`Active shortcut: ${formatHotkey(parsed)}`,
 				);
-		}
+			} else {
+				hotkeyStatusEl.addClass("is-invalid");
+				hotkeyStatusEl.setText(
+					"Invalid format. Use modifiers + key, e.g. Mod+Shift+G",
+				);
+			}
+		};
+		updateHotkeyStatus(this.plugin.settings.hotkey);
+
+		hotkeySetting.addText((text) =>
+			text
+				.setPlaceholder("Mod+Shift+G")
+				.setValue(this.plugin.settings.hotkey)
+				.onChange(async (value) => {
+					const trimmed = value.trim();
+					this.plugin.settings.hotkey = trimmed;
+					updateHotkeyStatus(trimmed);
+					await this.plugin.saveSettings();
+					if (!trimmed || parseHotkey(trimmed)) {
+						this.plugin.registerOpenCommand();
+						this.plugin.refreshRibbonIcon();
+					}
+				}),
+		);
 
 		// User Interface Section
 		new Setting(containerEl).setName("User Interface").setHeading();
@@ -435,32 +641,25 @@ class OpenInGrokBuildSettingTab extends PluginSettingTab {
 		// Testing Section
 		new Setting(containerEl).setName("Testing").setHeading();
 
-		for (const ideType of IDE_TYPES) {
-			const ideMeta = IDE_COMMAND_META[ideType];
-			new Setting(containerEl)
-				.setName(`Test ${ideMeta.displayName} connection`)
-				.setDesc(
-					`Test if ${ideMeta.displayName} is available and working`,
-				)
-				.addButton((button) =>
-					button
-						.setButtonText("Test Connection")
-						.setCta()
-						.onClick(async () => {
-							const isAvailable =
-								await this.plugin.checkIDEAvailability(ideType);
-							if (isAvailable) {
-								new Notice(
-									`✅ ${ideMeta.displayName} is available!`,
-								);
-							} else {
-								new Notice(
-									`❌ ${ideMeta.displayName} not found. Please check your command in settings.`,
-								);
-							}
-						}),
-				);
-		}
+		new Setting(containerEl)
+			.setName("Test Grok Build connection")
+			.setDesc("Test if Grok Build is available and working")
+			.addButton((button) =>
+				button
+					.setButtonText("Test Connection")
+					.setCta()
+					.onClick(async () => {
+						const isAvailable =
+							await this.plugin.checkGrokBuildAvailability();
+						if (isAvailable) {
+							new Notice("✅ Grok Build is available!");
+						} else {
+							new Notice(
+								"❌ Grok Build not found. Please check your command in settings.",
+							);
+						}
+					}),
+			);
 
 		// Usage Information Section
 		new Setting(containerEl).setName("Usage").setHeading();
@@ -469,13 +668,13 @@ class OpenInGrokBuildSettingTab extends PluginSettingTab {
 			cls: "open-in-grok-build-usage",
 		});
 		usageDiv.createEl("p", {
-			text: 'Use the command palette: "Open in Grok Build" or "Open in VSCode".',
+			text: 'Use the ribbon shortcut button or the command palette: "Open in Grok Build".',
 		});
 		usageDiv.createEl("p", {
-			text: "You can set different hotkeys for each command in Obsidian's Hotkeys settings.",
+			text: "You can configure a shortcut above or customize it in Obsidian's Hotkeys settings.",
 		});
 		usageDiv.createEl("p", {
-			text: "No default hotkey is provided to avoid conflicts with existing configurations.",
+			text: "Default shortcut: Command+Shift+G on macOS, Ctrl+Shift+G on other platforms. Clear the shortcut above if you want to disable it.",
 		});
 	}
 }

@@ -8,18 +8,17 @@
 
 ### 📖 Description
 
-An Obsidian plugin that opens the current file in multiple IDEs (Grok Build, VSCode) and jumps directly to the current cursor position. It is designed for seamless workflows between Obsidian note-taking and external editors.
+An Obsidian plugin that opens the current file in Grok Build and jumps directly to the current cursor position. It is designed for seamless workflows between Obsidian note-taking and Grok Build.
 
 ### ✨ Features
 
-- **Multi-IDE Commands**: Separate commands for Grok Build and VSCode.
-- **Per-IDE Hotkeys**: Assign different hotkeys for each IDE command in Obsidian Hotkeys.
-- **Independent Command Paths**: Configure executable command/path for each IDE.
-- **Cross-Platform**: Works on Windows, macOS, and Linux
+- **Open in Grok Build**: Dedicated command and ribbon shortcut button to open the current note at the exact cursor line and column.
+- **Customizable Ribbon & Hotkey**: Toggle the ribbon icon, choose any Lucide icon name, and customize the keyboard shortcut directly in plugin settings (or Obsidian Hotkeys).
+- **Configurable Command Path**: Configure the Grok Build executable command or full path.
+- **Cross-Platform**: Works on Windows, macOS, and Linux.
 
-Use Command Palette entries `Open in Grok Build` and `Open in VSCode`.
-You can assign different hotkeys for each command in Obsidian's Hotkeys settings.
-Note: No default hotkey is provided to avoid conflicts with existing user configurations.
+Use the Command Palette entry `Open in Grok Build` or press the default shortcut (`Command+Shift+G` on macOS, `Ctrl+Shift+G` on other platforms).
+You can customize or clear the shortcut in plugin settings or in Obsidian's Hotkeys settings.
 
 ### 🚀 Installation
 
@@ -39,35 +38,29 @@ Note: No default hotkey is provided to avoid conflicts with existing user config
 ### ⚙️ Settings
 
 - **Grok Build Command**: Command/path for Grok Build executable
-- **VSCode Command**: Command/path for VSCode executable
+- **Open Current Vault**: Open the current vault folder and the current file in the same Grok Build window
+- **Show Ribbon Icon**: Toggle the left-ribbon shortcut button
+- **Ribbon Icon**: Customize the Lucide icon name (default: `code`)
+- **Shortcut Hotkey**: Keyboard shortcut (default: `Mod+Shift+G`, i.e., `Command+Shift+G` on macOS and `Ctrl+Shift+G` on other platforms; leave empty to disable)
 - **Notifications**: Toggle success/error notifications
 - **Debug Mode**: Enable for troubleshooting
-- **Connection Tests**: Test availability for each IDE separately
+- **Connection Test**: Test Grok Build availability
 
-#### Commands & Hotkeys
+#### Command & Hotkey
 
-- `Open in Grok Build`
-- `Open in VSCode`
+- `Open in Grok Build` (Default: `Command+Shift+G` on macOS, `Ctrl+Shift+G` on other platforms)
 
-Set hotkeys per command in: `Settings -> Hotkeys`.
+Customize in plugin settings or in `Settings -> Hotkeys`.
 
-#### Supported IDEs
+#### Default Command Path
 
-You can configure command/path for each IDE:
-
-**Grok Build:**
+**macOS:**
 
 ```
 /Applications/Grok Build.app/Contents/Resources/app/bin/grok-build
 ```
 
-**VSCode:**
-
-```
-/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code
-```
-
-If available in PATH, you can also use `grok-build` and `code`.
+If available in PATH, you can also use `grok-build`.
 
 ---
 
@@ -75,18 +68,17 @@ If available in PATH, you can also use `grok-build` and `code`.
 
 ### 📖 简介
 
-这是一个 Obsidian 插件，可在多个 IDE（Grok Build、VSCode）中打开当前文件，并自动跳转到当前光标位置，适合笔记与外部编辑器协同工作流。
+这是一个 Obsidian 插件，可在 Grok Build 中打开当前文件，并自动跳转到当前光标位置，适合笔记与外部编辑器协同工作流。
 
 ### ✨ 功能特性
 
-- **多 IDE 独立命令**：分别提供 Grok Build / VSCode 打开命令
-- **按 IDE 分配快捷键**：可在 Obsidian 热键设置中为每个命令绑定不同快捷键
-- **独立命令路径配置**：每个 IDE 可单独配置可执行命令/路径
+- **在 Grok Build 中打开**：通过命令面板或左侧 Ribbon 快捷按钮打开当前笔记并跳转到精确的光标行列位置
+- **自定义 Ribbon 图标与快捷键**：支持在插件设置中开关 Ribbon 按钮、配置 Lucide 图标名称，并可直接自定义快捷键（也可在 Obsidian 热键设置中管理）
+- **可配置命令路径**：支持配置 Grok Build 可执行命令或完整路径
 - **跨平台支持**：支持 Windows、macOS 和 Linux
 
-可通过命令面板使用 `Open in Grok Build` 和 `Open in VSCode`。
-可在 Obsidian 热键设置中分别配置每个命令的快捷键。
-注意：为避免与现有用户配置冲突，不提供默认快捷键。
+可通过命令面板使用 `Open in Grok Build`，或直接使用默认快捷键（macOS 为 `Command+Shift+G`，其他平台为 `Ctrl+Shift+G`）。
+可在插件设置或 Obsidian 热键设置中自定义或清空快捷键。
 
 ### 🚀 安装方法
 
@@ -106,32 +98,26 @@ If available in PATH, you can also use `grok-build` and `code`.
 ### ⚙️ 设置选项
 
 - **Grok Build 命令**：配置 Grok Build 可执行命令/路径
-- **VSCode 命令**：配置 VSCode 可执行命令/路径
+- **打开当前库（Open current vault）**：在同一个 Grok Build 窗口中同时打开当前库文件夹和当前文件
+- **显示 Ribbon 图标（Show ribbon icon）**：切换左侧边栏快捷按钮的显示
+- **Ribbon 图标（Ribbon icon）**：自定义 Lucide 图标名称（默认 `code`）
+- **快捷键（Shortcut hotkey）**：配置键盘快捷键（默认 `Mod+Shift+G`，即 macOS 为 `Command+Shift+G`，其他平台为 `Ctrl+Shift+G`；留空可禁用）
 - **通知设置**：切换成功/错误通知
 - **调试模式**：启用以进行故障排除
-- **连接测试**：可分别测试每个 IDE 的可用性
+- **连接测试**：测试 Grok Build 可用性
 
 #### 命令与快捷键
 
-- `Open in Grok Build`
-- `Open in VSCode`
+- `Open in Grok Build`（默认：macOS 为 `Command+Shift+G`，其他平台为 `Ctrl+Shift+G`）
 
-在 `设置 -> 快捷键` 中按命令分别绑定快捷键。
+可在插件设置或 `设置 -> 快捷键` 中自定义。
 
-#### 支持的 IDE
+#### 默认命令路径
 
-您可以分别为不同 IDE 配置命令/路径：
-
-**Grok Build：**
+**macOS：**
 
 ```
 /Applications/Grok Build.app/Contents/Resources/app/bin/grok-build
 ```
 
-**VSCode：**
-
-```
-/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code
-```
-
-如果命令已在系统 PATH 中，也可直接使用 `grok-build` 和 `code`。
+如果命令已在系统 PATH 中，也可直接使用 `grok-build`。

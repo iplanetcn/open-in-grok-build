@@ -3,7 +3,7 @@
 	"name": "Open in Grok Build",
 	"version": "1.0.12",
 	"minAppVersion": "0.15.0",
-	"description": "Open current file in Grok Build/VSCode with per-command hotkeys and cursor-position jump",
+	"description": "Open current file in Grok Build and jump to cursor position",
 	"author": "awaken233",
 	"authorUrl": "https://github.com/awaken233",
 	"isDesktopOnly": true

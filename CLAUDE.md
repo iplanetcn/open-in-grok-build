@@ -4,14 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is an Obsidian plugin that opens the current file in Grok Build/VSCode and jumps to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
+This is an Obsidian plugin that opens the current file in Grok Build and jumps to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
 
 ## Architecture
 
 - **Main Plugin Class**: `OpenInGrokBuildPlugin` extends Obsidian's `Plugin` class
 - **Settings System**: Uses Obsidian's data storage with `OpenInGrokBuildSettings` interface
-- **Cross-Platform Support**: Auto-detects platform-specific executable paths for multiple IDEs
-- **Command Registration**: Registers one command per IDE (`Open in Grok Build`, `Open in VSCode`)
+- **Cross-Platform Support**: Auto-detects platform-specific executable paths for Grok Build
+- **Command Registration**: Registers the `Open in Grok Build` command (default hotkey `Mod+Shift+G`: `Command+Shift+G` on macOS, `Ctrl+Shift+G` on other platforms) and a configurable left-ribbon shortcut button
 - **Settings UI**: Custom settings tab using Obsidian's `PluginSettingTab`
 
 ## Development Commands
@@ -46,17 +46,16 @@ npm run version
 
 The plugin uses `app.vault.adapter.getBasePath()` or `adapter.basePath` to resolve the full file path from Obsidian's vault-relative paths.
 
-### IDE Integration
+### Grok Build Integration
 
-- Uses Node.js `execFile` to launch configured IDE commands with `--goto`
-- Supports line and column positioning: `<ide-command> --goto file.md:line:column`
-- Maintains separate executable command settings for Grok Build and VSCode
+- Uses Node.js `execFile` to launch the configured Grok Build command with `--goto`
+- Supports line and column positioning: `<grok-build-command> --goto file.md:line:column` (or `<grok-build-command> <vault-path> --goto file.md:line:column` when `openCurrentVault` is enabled)
 
 ### Settings Management
 
-- Auto-detects default commands for multiple IDEs on plugin load
+- Auto-detects the default Grok Build command on plugin load
 - Persistent settings storage through Obsidian's data system
-- Settings validation with per-IDE connection testing
+- Settings validation with Grok Build connection testing
 
 ## Build System
 

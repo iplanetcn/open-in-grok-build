@@ -1,7 +1,7 @@
 {
 	"name": "obsidian-open-in-grok-build",
 	"version": "1.0.12",
-	"description": "Obsidian plugin to open current file in Grok Build/VSCode and jump to cursor position",
+	"description": "Obsidian plugin to open current file in Grok Build and jump to cursor position",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
