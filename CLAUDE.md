@@ -23,6 +23,12 @@ npm run dev
 # Production build with type checking
 npm run build
 
+# Package plugin into <plugin-id>-<version>.zip
+npm run package
+
+# Build and install plugin into an Obsidian vault (by vault name or vault path)
+npm run install-plugin -- "MyVault"
+
 # Version bump (updates manifest.json and versions.json)
 npm run version
 
@@ -36,6 +42,8 @@ npm run version
 - `manifest.json` - Plugin metadata for Obsidian
 - `package.json` - Node.js dependencies and scripts
 - `esbuild.config.mjs` - Build configuration for bundling
+- `package.mjs` - Local packaging script (`<plugin-id>-<version>.zip`)
+- `install.mjs` - Local install script targeting an Obsidian vault by name or path
 - `version-bump.mjs` - Script to sync versions across files
 - `release-patch.sh` - Automated release workflow script
 - `tsconfig.json` - TypeScript compiler configuration
