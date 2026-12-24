@@ -1,9 +1,9 @@
 {
-	"id": "open-in-cursor",
-	"name": "Open in Cursor",
-	"version": "1.0.11",
+	"id": "open-in-grok-build",
+	"name": "Open in Grok Build",
+	"version": "1.0.12",
 	"minAppVersion": "0.15.0",
-	"description": "Open current file in Cursor/VSCode/Kiro with per-command hotkeys and cursor-position jump",
+	"description": "Open current file in Grok Build/VSCode with per-command hotkeys and cursor-position jump",
 	"author": "awaken233",
 	"authorUrl": "https://github.com/awaken233",
 	"isDesktopOnly": true

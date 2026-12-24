@@ -1,6 +1,7 @@
 import {
 	App,
 	Editor,
+	MarkdownFileInfo,
 	MarkdownView,
 	Notice,
 	Plugin,
@@ -11,9 +12,9 @@ import { execFile, ExecException } from "child_process";
 import { platform } from "os";
 import { join } from "path";
 
-type IDEType = "cursor" | "vscode" | "kiro";
+type IDEType = "grok-build" | "vscode";
 
-const IDE_TYPES: IDEType[] = ["cursor", "vscode", "kiro"];
+const IDE_TYPES: IDEType[] = ["grok-build", "vscode"];
 
 const IDE_COMMAND_META: Record<
 	IDEType,
@@ -24,11 +25,11 @@ const IDE_COMMAND_META: Record<
 		placeholder: string;
 	}
 > = {
-	cursor: {
-		displayName: "Cursor",
-		commandId: "open-in-cursor",
-		commandName: "Open in Cursor",
-		placeholder: "cursor",
+	"grok-build": {
+		displayName: "Grok Build",
+		commandId: "open-in-grok-build",
+		commandName: "Open in Grok Build",
+		placeholder: "grok-build",
 	},
 	vscode: {
 		displayName: "VSCode",
@@ -36,41 +37,37 @@ const IDE_COMMAND_META: Record<
 		commandName: "Open in VSCode",
 		placeholder: "code",
 	},
-	kiro: {
-		displayName: "Kiro",
-		commandId: "open-in-kiro",
-		commandName: "Open in Kiro",
-		placeholder: "kiro",
-	},
 };
 
 type IDECommandMap = Record<IDEType, string>;
 
-interface OpenInCursorSettings {
+interface OpenInGrokBuildSettings {
 	ideCommands: IDECommandMap;
 	enableNotifications: boolean;
 	hotkey: string;
 	debugMode: boolean;
 }
 
-type StoredSettings = Partial<OpenInCursorSettings> & {
-	cursorCommand?: unknown;
+type StoredSettings = Partial<OpenInGrokBuildSettings> & {
+	grokBuildCommand?: unknown;
 	ideCommands?: unknown;
 };
 
-const DEFAULT_SETTINGS: OpenInCursorSettings = {
+const DEFAULT_SETTINGS: OpenInGrokBuildSettings = {
 	ideCommands: {
-		cursor: "cursor",
+		"grok-build": "grok-build",
 		vscode: "code",
-		kiro: "kiro",
 	},
 	enableNotifications: true,
 	hotkey: "",
 	debugMode: false,
 };
 
-export default class OpenInCursorPlugin extends Plugin {
-	settings: OpenInCursorSettings;
+export default class OpenInGrokBuildPlugin extends Plugin {
+	settings: OpenInGrokBuildSettings = {
+		...DEFAULT_SETTINGS,
+		ideCommands: { ...DEFAULT_SETTINGS.ideCommands },
+	};
 
 	async onload() {
 		await this.loadSettings();
@@ -83,39 +80,49 @@ export default class OpenInCursorPlugin extends Plugin {
 			this.addCommand({
 				id: ideMeta.commandId,
 				name: ideMeta.commandName,
-				editorCallback: (editor: Editor, view: MarkdownView) => {
+				editorCallback: (
+					editor: Editor,
+					view: MarkdownView | MarkdownFileInfo,
+				) => {
 					this.openInIDE(ideType, editor, view);
 				},
 			});
 		}
 
 		// Add settings tab
-		this.addSettingTab(new OpenInCursorSettingTab(this.app, this));
+		this.addSettingTab(new OpenInGrokBuildSettingTab(this.app, this));
 
 		// Show load message
 		if (this.settings.enableNotifications) {
-			new Notice("Open in cursor plugin loaded");
+			new Notice("Open in Grok Build plugin loaded");
 		}
 	}
 
 	onunload() {
 		if (this.settings.enableNotifications) {
-			new Notice("Open in cursor plugin unloaded");
+			new Notice("Open in Grok Build plugin unloaded");
 		}
 	}
 
-	async openInCursor(editor: Editor, view: MarkdownView) {
-		await this.openInIDE("cursor", editor, view);
+	async openInGrokBuild(
+		editor: Editor,
+		view: MarkdownView | MarkdownFileInfo,
+	) {
+		await this.openInIDE("grok-build", editor, view);
 	}
 
-	async openInIDE(ideType: IDEType, editor: Editor, view: MarkdownView) {
+	async openInIDE(
+		ideType: IDEType,
+		editor: Editor,
+		view: MarkdownView | MarkdownFileInfo,
+	) {
 		void view;
 		try {
 			const ideMeta = IDE_COMMAND_META[ideType];
 			const command = this.getIDECommand(ideType);
 			if (!command) {
 				new Notice(
-					`${ideMeta.displayName} command is empty. Please configure it in settings.`
+					`${ideMeta.displayName} command is empty. Please configure it in settings.`,
 				);
 				return;
 			}
@@ -158,7 +165,7 @@ export default class OpenInCursorPlugin extends Plugin {
 				console.log(
 					`Open in ${ideMeta.displayName} command:`,
 					command,
-					args.join(" ")
+					args.join(" "),
 				);
 			}
 
@@ -169,15 +176,15 @@ export default class OpenInCursorPlugin extends Plugin {
 				(
 					error: ExecException | null,
 					stdout: string,
-					stderr: string
+					stderr: string,
 				) => {
 					if (error) {
 						console.error(
 							`Error opening file in ${ideMeta.displayName}:`,
-							error
+							error,
 						);
 						new Notice(
-							`Failed to open in ${ideMeta.displayName}: ${error.message}`
+							`Failed to open in ${ideMeta.displayName}: ${error.message}`,
 						);
 						return;
 					}
@@ -185,25 +192,25 @@ export default class OpenInCursorPlugin extends Plugin {
 					if (this.settings.debugMode) {
 						console.log(
 							`${ideMeta.displayName} execution stdout:`,
-							stdout
+							stdout,
 						);
 						console.log(
 							`${ideMeta.displayName} execution stderr:`,
-							stderr
+							stderr,
 						);
 					}
 
 					if (this.settings.enableNotifications) {
 						const positionInfo = ` (${lineNumber}:${columnNumber})`;
 						new Notice(
-							`Opened in ${ideMeta.displayName}: ${activeFile.name}${positionInfo}`
+							`Opened in ${ideMeta.displayName}: ${activeFile.name}${positionInfo}`,
 						);
 					}
-				}
+				},
 			);
 		} catch (e: unknown) {
 			const error = e as Error;
-			console.error("Error in openInCursor:", error);
+			console.error("Error in openInGrokBuild:", error);
 			new Notice(`Error: ${error.message}`);
 		}
 	}
@@ -238,11 +245,12 @@ export default class OpenInCursorPlugin extends Plugin {
 		let migrationApplied = false;
 
 		if (
-			typeof loadedData.cursorCommand === "string" &&
-			loadedData.cursorCommand.trim().length > 0 &&
-			ideCommands.cursor === DEFAULT_SETTINGS.ideCommands.cursor
+			typeof loadedData.grokBuildCommand === "string" &&
+			loadedData.grokBuildCommand.trim().length > 0 &&
+			ideCommands["grok-build"] ===
+				DEFAULT_SETTINGS.ideCommands["grok-build"]
 		) {
-			ideCommands.cursor = loadedData.cursorCommand.trim();
+			ideCommands["grok-build"] = loadedData.grokBuildCommand.trim();
 			migrationApplied = true;
 		}
 
@@ -275,7 +283,7 @@ export default class OpenInCursorPlugin extends Plugin {
 				["--version"],
 				(error: ExecException | null) => {
 					resolve(!error);
-				}
+				},
 			);
 		});
 	}
@@ -302,9 +310,8 @@ export default class OpenInCursorPlugin extends Plugin {
 				continue;
 			}
 
-			const isAvailable = await this.checkCommandAvailability(
-				platformCommand
-			);
+			const isAvailable =
+				await this.checkCommandAvailability(platformCommand);
 			if (!isAvailable) {
 				continue;
 			}
@@ -315,7 +322,7 @@ export default class OpenInCursorPlugin extends Plugin {
 			if (this.settings.debugMode) {
 				console.log(
 					`Auto-detected ${IDE_COMMAND_META[ideType].displayName} command:`,
-					platformCommand
+					platformCommand,
 				);
 			}
 		}
@@ -330,32 +337,26 @@ export default class OpenInCursorPlugin extends Plugin {
 		switch (platform()) {
 			case "win32":
 				switch (ideType) {
-					case "cursor":
-						return "cursor";
+					case "grok-build":
+						return "grok-build";
 					case "vscode":
 						return "code";
-					case "kiro":
-						return "kiro";
 				}
 				break;
 			case "darwin":
 				switch (ideType) {
-					case "cursor":
-						return "/Applications/Cursor.app/Contents/Resources/app/bin/cursor";
+					case "grok-build":
+						return "/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build";
 					case "vscode":
 						return "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
-					case "kiro":
-						return "/Applications/Kiro.app/Contents/Resources/app/bin/code";
 				}
 				break;
 			case "linux":
 				switch (ideType) {
-					case "cursor":
-						return "cursor";
+					case "grok-build":
+						return "grok-build";
 					case "vscode":
 						return "code";
-					case "kiro":
-						return "kiro";
 				}
 				break;
 			default:
@@ -369,10 +370,10 @@ export default class OpenInCursorPlugin extends Plugin {
 	}
 }
 
-class OpenInCursorSettingTab extends PluginSettingTab {
-	plugin: OpenInCursorPlugin;
+class OpenInGrokBuildSettingTab extends PluginSettingTab {
+	plugin: OpenInGrokBuildPlugin;
 
-	constructor(app: App, plugin: OpenInCursorPlugin) {
+	constructor(app: App, plugin: OpenInGrokBuildPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
@@ -390,7 +391,7 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName(`${ideMeta.displayName} command`)
 				.setDesc(
-					`The command to run ${ideMeta.displayName} (e.g., "${ideMeta.placeholder}" or full path)`
+					`The command to run ${ideMeta.displayName} (e.g., "${ideMeta.placeholder}" or full path)`,
 				)
 				.addText((text) =>
 					text
@@ -400,7 +401,7 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 							this.plugin.settings.ideCommands[ideType] =
 								value.trim();
 							await this.plugin.saveSettings();
-						})
+						}),
 				);
 		}
 
@@ -409,14 +410,14 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Enable notifications")
-			.setDesc("Show notifications when opening files in Cursor")
+			.setDesc("Show notifications when opening files in Grok Build")
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.enableNotifications)
 					.onChange(async (value) => {
 						this.plugin.settings.enableNotifications = value;
 						await this.plugin.saveSettings();
-					})
+					}),
 			);
 
 		new Setting(containerEl)
@@ -428,7 +429,7 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.debugMode = value;
 						await this.plugin.saveSettings();
-					})
+					}),
 			);
 
 		// Testing Section
@@ -439,7 +440,7 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName(`Test ${ideMeta.displayName} connection`)
 				.setDesc(
-					`Test if ${ideMeta.displayName} is available and working`
+					`Test if ${ideMeta.displayName} is available and working`,
 				)
 				.addButton((button) =>
 					button
@@ -450,14 +451,14 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 								await this.plugin.checkIDEAvailability(ideType);
 							if (isAvailable) {
 								new Notice(
-									`✅ ${ideMeta.displayName} is available!`
+									`✅ ${ideMeta.displayName} is available!`,
 								);
 							} else {
 								new Notice(
-									`❌ ${ideMeta.displayName} not found. Please check your command in settings.`
+									`❌ ${ideMeta.displayName} not found. Please check your command in settings.`,
 								);
 							}
-						})
+						}),
 				);
 		}
 
@@ -465,10 +466,10 @@ class OpenInCursorSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName("Usage").setHeading();
 
 		const usageDiv = containerEl.createEl("div", {
-			cls: "open-in-cursor-usage",
+			cls: "open-in-grok-build-usage",
 		});
 		usageDiv.createEl("p", {
-			text: 'Use the command palette: "Open in Cursor", "Open in VSCode", or "Open in Kiro".',
+			text: 'Use the command palette: "Open in Grok Build" or "Open in VSCode".',
 		});
 		usageDiv.createEl("p", {
 			text: "You can set different hotkeys for each command in Obsidian's Hotkeys settings.",

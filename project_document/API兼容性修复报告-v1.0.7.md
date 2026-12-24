@@ -4,14 +4,14 @@
 
 ### 1. API 兼容性修复
 
--   修复了 `vault.adapter.getBasePath()` 和 `vault.adapter.basePath` 的兼容性问题
--   添加了多种获取 vault 路径的方法，支持不同版本的 Obsidian API
--   使用类型断言 `(adapter as any)` 来处理 TypeScript 类型检查
+- 修复了 `vault.adapter.getBasePath()` 和 `vault.adapter.basePath` 的兼容性问题
+- 添加了多种获取 vault 路径的方法，支持不同版本的 Obsidian API
+- 使用类型断言 `(adapter as any)` 来处理 TypeScript 类型检查
 
 ### 2. 路径处理优化
 
--   添加了文件路径的引号处理，确保包含空格和特殊字符的路径能正确传递
--   改进了调试日志输出，显示实际执行的命令
+- 添加了文件路径的引号处理，确保包含空格和特殊字符的路径能正确传递
+- 改进了调试日志输出，显示实际执行的命令
 
 ### 3. 代码变更详情
 
@@ -75,10 +75,10 @@ const argsQuoted = [
 
 ## 预期结果
 
--   ✅ Cursor 正确打开指定的 Markdown 文件
--   ✅ 光标跳转到 Obsidian 中对应的行和列位置
--   ✅ 不再出现两个空白文档的问题
--   ✅ 调试信息显示正确的文件路径
+- ✅ Cursor 正确打开指定的 Markdown 文件
+- ✅ 光标跳转到 Obsidian 中对应的行和列位置
+- ✅ 不再出现两个空白文档的问题
+- ✅ 调试信息显示正确的文件路径
 
 ## 故障排除
 
@@ -101,8 +101,8 @@ const argsQuoted = [
 
 ## 版本信息
 
--   修复时间：2025-10-11 17:16:38 +08:00
--   当前版本：1.0.6
--   修复版本：1.0.7 (patch)
--   目标 Obsidian 版本：0.15.0+
--   修复类型：API 兼容性修复
+- 修复时间：2025-10-11 17:16:38 +08:00
+- 当前版本：1.0.6
+- 修复版本：1.0.7 (patch)
+- 目标 Obsidian 版本：0.15.0+
+- 修复类型：API 兼容性修复

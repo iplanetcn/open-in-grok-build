@@ -18,7 +18,7 @@ echo
 
 # --- 步骤 2: 运行 ESLint 和 TypeScript 检查 ---
 echo "🔬 步骤 2: 运行 ESLint 和 TypeScript 检查..."
-npx eslint . --ext .ts
+npx eslint .
 npx tsc --noEmit
 echo "✅ ESLint 和 TypeScript 检查通过。"
 echo

@@ -4,15 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is an Obsidian plugin that opens the current file in Cursor/VSCode/Kiro and jumps to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
+This is an Obsidian plugin that opens the current file in Grok Build/VSCode and jumps to the cursor position. The plugin is written in TypeScript and uses the Obsidian API to integrate with the note-taking application.
 
 ## Architecture
 
--   **Main Plugin Class**: `OpenInCursorPlugin` extends Obsidian's `Plugin` class
--   **Settings System**: Uses Obsidian's data storage with `OpenInCursorSettings` interface
--   **Cross-Platform Support**: Auto-detects platform-specific executable paths for multiple IDEs
--   **Command Registration**: Registers one command per IDE (`Open in Cursor`, `Open in VSCode`, `Open in Kiro`)
--   **Settings UI**: Custom settings tab using Obsidian's `PluginSettingTab`
+- **Main Plugin Class**: `OpenInGrokBuildPlugin` extends Obsidian's `Plugin` class
+- **Settings System**: Uses Obsidian's data storage with `OpenInGrokBuildSettings` interface
+- **Cross-Platform Support**: Auto-detects platform-specific executable paths for multiple IDEs
+- **Command Registration**: Registers one command per IDE (`Open in Grok Build`, `Open in VSCode`)
+- **Settings UI**: Custom settings tab using Obsidian's `PluginSettingTab`
 
 ## Development Commands
 
@@ -32,13 +32,13 @@ npm run version
 
 ## Project Structure
 
--   `main.ts` - Main plugin implementation with all core functionality
--   `manifest.json` - Plugin metadata for Obsidian
--   `package.json` - Node.js dependencies and scripts
--   `esbuild.config.mjs` - Build configuration for bundling
--   `version-bump.mjs` - Script to sync versions across files
--   `release-patch.sh` - Automated release workflow script
--   `tsconfig.json` - TypeScript compiler configuration
+- `main.ts` - Main plugin implementation with all core functionality
+- `manifest.json` - Plugin metadata for Obsidian
+- `package.json` - Node.js dependencies and scripts
+- `esbuild.config.mjs` - Build configuration for bundling
+- `version-bump.mjs` - Script to sync versions across files
+- `release-patch.sh` - Automated release workflow script
+- `tsconfig.json` - TypeScript compiler configuration
 
 ## Key Implementation Details
 
@@ -48,22 +48,22 @@ The plugin uses `app.vault.adapter.getBasePath()` or `adapter.basePath` to resol
 
 ### IDE Integration
 
--   Uses Node.js `execFile` to launch configured IDE commands with `--goto`
--   Supports line and column positioning: `<ide-command> --goto file.md:line:column`
--   Maintains separate executable command settings for Cursor, VSCode, and Kiro
+- Uses Node.js `execFile` to launch configured IDE commands with `--goto`
+- Supports line and column positioning: `<ide-command> --goto file.md:line:column`
+- Maintains separate executable command settings for Grok Build and VSCode
 
 ### Settings Management
 
--   Auto-detects default commands for multiple IDEs on plugin load
--   Persistent settings storage through Obsidian's data system
--   Settings validation with per-IDE connection testing
+- Auto-detects default commands for multiple IDEs on plugin load
+- Persistent settings storage through Obsidian's data system
+- Settings validation with per-IDE connection testing
 
 ## Build System
 
--   **esbuild**: Fast TypeScript bundling with external Obsidian dependencies
--   **Target**: ES2018 with CommonJS output
--   **Development**: Inline sourcemaps and watch mode
--   **Production**: Minified output without sourcemaps
+- **esbuild**: Fast TypeScript bundling with external Obsidian dependencies
+- **Target**: ES2018 with CommonJS output
+- **Development**: Inline sourcemaps and watch mode
+- **Production**: Minified output without sourcemaps
 
 ## Release Process
 

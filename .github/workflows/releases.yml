@@ -6,7 +6,7 @@ on:
             - "*"
 
 env:
-    PLUGIN_NAME: open-in-cursor
+    PLUGIN_NAME: open-in-grok-build
 
 permissions:
     contents: write
@@ -19,7 +19,7 @@ jobs:
             - name: Use Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "18.x" # Or a version that suits your project
+                  node-version: "22.x" # Or a version that suits your project
             - name: Build
               id: build
               run: |

@@ -16,11 +16,11 @@ jobs:
             - name: Use Node.js
               uses: actions/setup-node@v3
               with:
-                  node-version: "18.x"
+                  node-version: "22.x"
             - name: Install modules
               run: npm install
             - name: Run ESLint
-              run: npx eslint . --ext .ts
+              run: npx eslint .
     format:
         runs-on: ubuntu-latest
         steps:
@@ -28,7 +28,7 @@ jobs:
             - name: Use Node.js
               uses: actions/setup-node@v3
               with:
-                  node-version: "18.x"
+                  node-version: "22.x"
             - name: Install modules
               run: npm install
             - name: Run Prettier
@@ -40,7 +40,7 @@ jobs:
             - name: Use Node.js
               uses: actions/setup-node@v3
               with:
-                  node-version: "18.x"
+                  node-version: "22.x"
             - name: Install modules
               run: npm install
             - name: Run tsc
@@ -52,7 +52,7 @@ jobs:
             - name: Use Node.js
               uses: actions/setup-node@v3
               with:
-                  node-version: "18.x"
+                  node-version: "22.x"
             - name: Install modules
               run: npm install
             - name: Run build
